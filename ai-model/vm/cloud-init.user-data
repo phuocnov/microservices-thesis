@@ -1,0 +1,67 @@
+#cloud-config
+# Attacker VM for the external-attack proof (see docs/build_dataset/vm-attacker.md).
+# Installs the same toolbox as Dockerfile.attacker and gives the `ubuntu` user passwordless
+# sudo (hping3/nmap raw sockets need root). The host SSH public key is injected by
+# provision_attacker_vm.sh, which rewrites the ssh_authorized_keys line below.
+hostname: attacker-vm
+manage_etc_hosts: true
+
+users:
+  - name: ubuntu
+    sudo: ALL=(ALL) NOPASSWD:ALL
+    groups: [sudo]
+    shell: /bin/bash
+    lock_passwd: true
+    ssh_authorized_keys:
+      - __SSH_PUBKEY__
+
+package_update: true
+packages:
+  - nmap
+  - ncat
+  - hping3
+  - slowhttptest
+  - wrk
+  - curl
+  - ca-certificates
+  - python3
+
+write_files:
+  # fuzzing wordlist (same entries as 05_run_attacks.sh)
+  - path: /home/ubuntu/fuzz.txt
+    owner: ubuntu:ubuntu
+    content: |
+      admin
+      login
+      .env
+      .git/config
+      api
+      actuator
+      actuator/health
+      metrics
+      debug
+      config
+      backup
+      robots.txt
+      swagger
+      swagger-ui
+      健康
+      %2e%2e%2f
+  # injection payloads (same entries as 05_run_attacks.sh)
+  - path: /home/ubuntu/inj.txt
+    owner: ubuntu:ubuntu
+    content: |
+      1' OR '1'='1
+      1%27%20OR%201=1--
+      <script>alert(1)</script>
+      %3Cscript%3Ealert(1)%3C/script%3E
+      ../../../../etc/passwd
+      %2e%2e%2f%2e%2e%2fetc%2fpasswd
+      `id`
+      ;cat /etc/passwd
+      ${jndi:ldap://x}
+
+runcmd:
+  # ffuf: pinned static binary, same version as Dockerfile.attacker
+  - [ sh, -c, "curl -fsSL -o /tmp/ffuf.tar.gz https://github.com/ffuf/ffuf/releases/download/v2.1.0/ffuf_2.1.0_linux_amd64.tar.gz && tar -xzf /tmp/ffuf.tar.gz -C /usr/local/bin ffuf && chmod +x /usr/local/bin/ffuf && rm -f /tmp/ffuf.tar.gz" ]
+  - [ sh, -c, "echo 'attacker-vm tools ready' > /home/ubuntu/READY" ]

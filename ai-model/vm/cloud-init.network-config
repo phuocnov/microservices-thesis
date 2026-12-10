@@ -1,0 +1,15 @@
+version: 2
+ethernets:
+  # NIC 1: libvirt default NAT (virbr0) -> internet for apt/ffuf install and the default route.
+  nat:
+    match:
+      macaddress: "52:54:00:49:00:01"
+    dhcp4: true
+  # NIC 2: bridged onto the minikube docker bridge. Static address on the node's L2 subnet,
+  # NO gateway (default route stays on the NAT NIC). This is the attack path, and this address
+  # is what 09_attack_from_vm.sh writes as source_ip in labels.csv.
+  attack:
+    match:
+      macaddress: "52:54:00:49:00:50"
+    dhcp4: false
+    addresses: [192.168.49.50/24]
