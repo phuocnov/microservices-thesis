@@ -12,3 +12,17 @@ pods_*.json
 labels.csv
 *.pcap
 *.argus
+
+# UNSW-NB15 fork artifacts
+unsw/raw/
+unsw/data/
+ab_results/
+model_unsw*.pt
+dashboard/index.html
+dashboard/index_ab.html
+
+# L7 (CSIC-2010) method-C fork artifacts
+l7/raw/
+l7/data/
+model_l7.pt
+model_l34.pt
