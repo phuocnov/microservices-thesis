@@ -84,6 +84,32 @@ def load_v1(raw):
     return (pd.DataFrame(rows), True) if found else (None, False)
 
 
+def load_textcsv(raw):
+    """A CSV with a single `text` column holding the full raw HTTP request + a `label` column
+    (the common HuggingFace repackaging of CSIC-2010). Reuses parse_v1_block on each cell."""
+    for path in sorted(glob.glob(os.path.join(raw, '*.csv'))):
+        head = pd.read_csv(path, nrows=1)
+        col = {c.lower().strip(): c for c in head.columns}
+        if 'text' not in col:
+            continue
+        df = pd.read_csv(path, low_memory=False)
+        lcol = col.get('label') or col.get('class')
+        labs = (df[lcol].astype(str).str.strip().str.lower() if lcol
+                else pd.Series(['normal'] * len(df)))
+        atk = {'anomalous', 'anom', 'attack', 'malicious', '1'}
+        rows = []
+        for txt, lab in zip(df[col['text']].astype(str), labs):
+            d = parse_v1_block(txt)
+            if d:
+                d['label'] = 'attack' if lab in atk else 'normal'
+                rows.append(d)
+        out = pd.DataFrame(rows)
+        print(f'  {os.path.basename(path):<28} -> {len(out):>7,} requests '
+              f'({(out["label"] == "attack").mean():.3f} attack)')
+        return out, True
+    return None, False
+
+
 def load_v2(raw):
     csvs = [p for p in glob.glob(os.path.join(raw, '*.csv'))]
     if not csvs:
@@ -129,6 +155,8 @@ def main():
                  f'source: https://www.tic.itefi.csic.es/dataset/')
 
     df, ok = load_v1(a.raw)
+    if not ok:
+        df, ok = load_textcsv(a.raw)
     if not ok:
         df, ok = load_v2(a.raw)
     if not ok or df is None or not len(df):

@@ -54,9 +54,12 @@ def main():
     ap.add_argument('--csic-test', default=os.path.join(HERE, 'data', 'test', 'requests_l7.csv'))
     ap.add_argument('--max-normal', type=int, default=100000)
     ap.add_argument('--max-per-class', type=int, default=20000)
-    ap.add_argument('--device', default='cpu')
+    ap.add_argument('--device', default='cpu', help="cpu | cuda | auto")
     ap.add_argument('--out', default=os.path.join(AI, 'ab_results'))
     a = ap.parse_args()
+    if a.device == 'auto':
+        import torch
+        a.device = 'cuda' if torch.cuda.is_available() else 'cpu'
     assert a.test_session, 'no session_test_* found'
     os.makedirs(a.out, exist_ok=True)
     nf, rq = fz._req(a.test_session)
