@@ -189,6 +189,14 @@ def main():
     pd.DataFrame([dict(model=n, **m) for n, m in rows]).to_csv(
         os.path.join(a.out, 'fusion_metrics.csv'), index=False)
 
+    # per-bucket scores for the dashboard (interactive ROC / score separation without re-scoring)
+    buckets = testt[['client', 'win', 'y', 'attack_class', 'p_l34_max', 'p_l7_max',
+                     'alert_l34', 'alert_l7', 'has_l34', 'has_l7']].copy()
+    buckets['p_fused_stack'] = fused['stack'][1]
+    buckets['alert_fused_stack'] = fused['stack'][2]
+    buckets['p_fused_mean'] = fused['mean'][1]
+    buckets.to_csv(os.path.join(a.out, 'fusion_buckets.csv'), index=False)
+
     # per-attack-class detection by the stacked detector (shows the complementary split)
     testt = testt.copy(); testt['fused_alert'] = fused['stack'][2]
     atk = testt[testt['y'] == 1]
