@@ -65,8 +65,9 @@ echo "==> [6/7] A/B/C comparison"
 "$PY" -W ignore l7/ab_compare_abc.py --test-session "$TE" --val-session "$VA" \
     --device "$DEV" | tee ab_results/logs/ab_compare_abc.log
 
-# 7. cross-view fusion dashboard (offline HTML)
-echo "==> [7/7] cross-view fusion dashboard -> dashboard/index_fusion.html"
+# 7. dashboards (offline HTML): the dedicated fusion page + the main dashboard's folded-in cross-view section
+echo "==> [7/7] dashboards -> dashboard/index_fusion.html + dashboard/index.html"
 "$PY" -W ignore dashboard/build_dashboard_fusion.py | tee ab_results/logs/dashboard_fusion.log
+"$PY" -W ignore dashboard/build_dashboard.py | tee ab_results/logs/dashboard_main.log || true
 
 echo "done. see ab_results/fusion.* , ab_results/abc_* , dashboard/index_fusion.html , ab_results/logs/"
