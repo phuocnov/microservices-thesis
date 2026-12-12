@@ -16,6 +16,7 @@ labels.csv
 # UNSW-NB15 fork artifacts
 unsw/raw/
 unsw/data/
+unsw/explain/
 ab_results/
 model_unsw*.pt
 dashboard/index.html
