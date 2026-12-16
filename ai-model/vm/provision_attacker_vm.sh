@@ -94,10 +94,32 @@ fi
 echo "==> creating ${DISK_GB}G overlay disk -> $DISK"
 sudo qemu-img create -f qcow2 -F qcow2 -b "$BASE" "$DISK" "${DISK_GB}G" >/dev/null
 
-# --- render cloud-init with the pubkey --------------------------------------------
+# --- render cloud-init + build a proper NoCloud seed ISO --------------------------
+# We build the seed ourselves (label 'cidata') instead of using `virt-install --cloud-init`,
+# which on some libvirt versions applies network-config but drops/mangles user-data (VM comes
+# up on the right IP but with no SSH key and no tools). A self-built cidata ISO is read reliably.
 WORK="$(mktemp -d)"; trap 'rm -rf "$WORK"' EXIT
 sed "s|__SSH_PUBKEY__|${PUBKEY//|/\\|}|" "$HERE/cloud-init.user-data" > "$WORK/user-data"
 cp "$HERE/cloud-init.network-config" "$WORK/network-config"
+cat > "$WORK/meta-data" <<EOF
+instance-id: ${NAME}-$(date +%s)
+local-hostname: ${NAME}
+EOF
+
+SEED="$POOL_DIR/${NAME}-seed.iso"
+echo "==> building NoCloud seed (label cidata) -> $SEED"
+if command -v cloud-localds >/dev/null; then
+    cloud-localds --network-config="$WORK/network-config" "$WORK/seed.iso" "$WORK/user-data" "$WORK/meta-data"
+elif command -v genisoimage >/dev/null; then
+    (cd "$WORK" && genisoimage -quiet -output seed.iso -volid cidata -joliet -rock user-data meta-data network-config)
+elif command -v xorrisofs >/dev/null; then
+    (cd "$WORK" && xorrisofs -quiet -output seed.iso -volid cidata -joliet -rock user-data meta-data network-config)
+elif command -v mkisofs >/dev/null; then
+    (cd "$WORK" && mkisofs -quiet -output seed.iso -volid cidata -joliet -rock user-data meta-data network-config)
+else
+    echo "ERROR: need one of cloud-localds / genisoimage / xorrisofs / mkisofs to build the seed ISO." >&2; exit 1
+fi
+sudo mv "$WORK/seed.iso" "$SEED"
 
 echo "==> creating VM '$NAME' (ip=$IP, bridge=$BRIDGE)"
 sudo virt-install \
@@ -106,10 +128,10 @@ sudo virt-install \
     --memory "$RAM" --vcpus "$VCPUS" \
     --cpu host-passthrough \
     --disk "path=$DISK,format=qcow2,bus=virtio" \
+    --disk "path=$SEED,device=cdrom" \
     --os-variant ubuntu24.04 \
     --network network=default,model=virtio,mac="$MAC_NAT" \
     --network bridge="$BRIDGE",model=virtio,mac="$MAC_ATK" \
-    --cloud-init "user-data=$WORK/user-data,network-config=$WORK/network-config" \
     --graphics none --noautoconsole --import
 
 cat <<EOF

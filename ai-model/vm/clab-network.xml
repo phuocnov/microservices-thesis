@@ -1,0 +1,14 @@
+<!-- Phase-2 cluster LAN: a single libvirt NAT network shared by all 4 VMs.
+     NAT gives both intra-cluster L2 (the "LAN" the attacker uses with a known IP) AND
+     outbound internet (apt, the k3s installer, container image pulls) off one NIC per VM.
+     Static VM IPs (.10/.11/.12/.50) are set by cloud-init and sit OUTSIDE the DHCP range. -->
+<network>
+  <name>clab</name>
+  <forward mode='nat'/>
+  <bridge name='virbr-clab' stp='on' delay='0'/>
+  <ip address='10.10.0.1' netmask='255.255.255.0'>
+    <dhcp>
+      <range start='10.10.0.100' end='10.10.0.200'/>
+    </dhcp>
+  </ip>
+</network>

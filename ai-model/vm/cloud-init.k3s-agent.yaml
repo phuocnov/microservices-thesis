@@ -1,0 +1,28 @@
+#cloud-config
+# Phase-2 worker / k3s AGENT (runs the app's services). provision_cluster_vm.sh rewrites
+# __SSH_PUBKEY__, __IP__, __SERVER_IP__ and __TOKEN__ before building the seed. The agent retries
+# joining the server, so it tolerates booting before the server's API is fully up.
+# No static hostname: cloud-init takes the per-VM name from meta-data local-hostname (clab-node1 /
+# clab-node2), so the two agents register under DISTINCT k3s node names instead of colliding.
+manage_etc_hosts: true
+preserve_hostname: false
+
+users:
+  - name: ubuntu
+    sudo: ALL=(ALL) NOPASSWD:ALL
+    groups: [sudo]
+    shell: /bin/bash
+    lock_passwd: true
+    ssh_authorized_keys:
+      - __SSH_PUBKEY__
+
+# No apt at boot (early-boot resolver race -> "Temporary failure resolving"); image already has curl.
+package_update: false
+
+runcmd:
+  # 1) wait for DNS to resolve get.k3s.io (first-boot resolver race) -- up to ~150s
+  - [ sh, -c, "for i in $(seq 1 30); do getent hosts get.k3s.io >/dev/null 2>&1 && break; echo 'waiting for DNS...'; sleep 5; done" ]
+  # 2) install the agent, retrying for transient network (it then retries the server join on its own)
+  - [ sh, -c, "for i in $(seq 1 5); do curl -sfL https://get.k3s.io | K3S_URL='https://__SERVER_IP__:6443' K3S_TOKEN='__TOKEN__' INSTALL_K3S_EXEC='agent --node-ip=__IP__ --node-label role=worker' sh - && break; echo \"k3s-agent install attempt $i failed; retrying\"; sleep 10; done" ]
+  # 3) write READY iff the agent service is installed+enabled (surfaces a failed install instead of hanging)
+  - [ sh, -c, "if systemctl list-unit-files k3s-agent.service >/dev/null 2>&1 && [ -x /usr/local/bin/k3s ]; then echo k3s-agent-ready > /home/ubuntu/READY; else echo k3s-agent-FAILED > /home/ubuntu/READY; fi" ]

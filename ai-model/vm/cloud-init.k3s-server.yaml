@@ -1,0 +1,30 @@
+#cloud-config
+# Phase-2 gateway / k3s SERVER (control plane + Istio ingress host).
+# provision_cluster_vm.sh rewrites __SSH_PUBKEY__, __IP__ and __TOKEN__ before building the seed.
+# Traefik is disabled (we front the app with Istio's ingress gateway instead). A fixed cluster
+# token (__TOKEN__) lets the agents join without first fetching the server's generated token.
+hostname: clab-gateway
+manage_etc_hosts: true
+
+users:
+  - name: ubuntu
+    sudo: ALL=(ALL) NOPASSWD:ALL
+    groups: [sudo]
+    shell: /bin/bash
+    lock_passwd: true
+    ssh_authorized_keys:
+      - __SSH_PUBKEY__
+
+# No apt at boot: the Ubuntu cloud image already ships curl + ca-certificates, and an early-boot
+# `apt-get update` races systemd-resolved coming up -> "Temporary failure resolving ..." which used
+# to silently kill the k3s install. We only need DNS for get.k3s.io, so we wait for it explicitly.
+package_update: false
+
+runcmd:
+  # 1) wait until DNS actually resolves (resolver race at first boot) -- up to ~150s
+  - [ sh, -c, "for i in $(seq 1 30); do getent hosts get.k3s.io >/dev/null 2>&1 && break; echo 'waiting for DNS...'; sleep 5; done" ]
+  # 2) install the k3s server, retrying a few times for transient network
+  - [ sh, -c, "for i in $(seq 1 5); do curl -sfL https://get.k3s.io | INSTALL_K3S_EXEC='server --disable traefik --disable servicelb --node-ip=__IP__ --advertise-address=__IP__ --tls-san __IP__ --write-kubeconfig-mode 644 --node-label role=gateway' K3S_TOKEN='__TOKEN__' sh - && break; echo \"k3s install attempt $i failed; retrying\"; sleep 10; done" ]
+  # 3) BOUNDED wait for the apiserver's kubeconfig, then ALWAYS write READY (ok or FAILED) so the
+  #    host's wait loop never hangs and a failure surfaces instead of an idle spin
+  - [ sh, -c, "for i in $(seq 1 90); do [ -f /etc/rancher/k3s/k3s.yaml ] && break; sleep 2; done; if [ -f /etc/rancher/k3s/k3s.yaml ]; then sed 's/127.0.0.1/__IP__/' /etc/rancher/k3s/k3s.yaml > /home/ubuntu/kubeconfig.yaml; chown ubuntu:ubuntu /home/ubuntu/kubeconfig.yaml; echo k3s-server-ready > /home/ubuntu/READY; else echo k3s-server-FAILED > /home/ubuntu/READY; fi" ]

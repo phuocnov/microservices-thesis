@@ -10,6 +10,7 @@
 #
 # Usage:
 #   ./08_deploy_detector.sh            # build, load, apply, follow logs
+#   ./08_deploy_detector.sh up --no-logs   # build, load, apply, then return (no log tail) -- used by deploy_all.sh
 #   ./08_deploy_detector.sh down       # remove the detector Deployment
 #   ./08_deploy_detector.sh logs       # follow the detector logs
 #   ./08_deploy_detector.sh alerts     # dump the in-pod alerts.csv
@@ -51,12 +52,15 @@ up() {
 
     echo "==> detector is up. Launch an attack in another terminal to see detections"
     echo "    (any single attack from docs/build_dataset/attack-types.md against the gateway/a pod)."
+    if [[ "${1:-}" == "--no-logs" || "${1:-}" == "--no-follow" ]]; then
+        return 0
+    fi
     echo "==> following logs (Ctrl-C to stop; detector keeps running):"
     logs
 }
 
 case "${1:-up}" in
-    up|"") up ;;
+    up|"") shift || true; up "$@" ;;
     down)  down ;;
     logs)  logs ;;
     alerts) alerts ;;
