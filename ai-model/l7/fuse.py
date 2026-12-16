@@ -116,7 +116,20 @@ def fuse(valt, testt):
     pv, pt = clf.predict_proba(valt[FEATS].values)[:, 1], clf.predict_proba(testt[FEATS].values)[:, 1]
     thr, _ = _best_f1_threshold(valt['y'].values, pv)
     res['stack'] = (metrics(testt['y'].values, pt, (pt > thr).astype(int)), pt, (pt > thr).astype(int))
-    return res, clf
+    return res, clf, thr
+
+
+def save_fusion(path, clf, stack_thr, window, ck34, ck7, model_l34, model_l7):
+    """Pickle the fitted stacker + everything needed to serve it live (see live_detect_fused.py):
+    the logistic model, its FEATS order, the stack decision threshold, the fusion window, the two
+    single-view thresholds, and the paths of the two checkpoints the features come from."""
+    import joblib
+    joblib.dump(dict(clf=clf, feats=list(FEATS), stack_thr=float(stack_thr), window=float(window),
+                     thr_l34=float(ck34['threshold']), thr_l7=float(ck7['threshold']),
+                     model_l34=os.path.abspath(model_l34), model_l7=os.path.abspath(model_l7),
+                     schema='l34(+)l7 logistic-stack v1'), path)
+    print(f'saved fused model -> {path} '
+          f'(feats={list(FEATS)}, stack_thr={stack_thr:.4f}, window={window:g}s)')
 
 
 def _req(session):
@@ -150,6 +163,8 @@ def main():
     ap.add_argument('--l7-max-normal', type=int, default=0, help='cap normal requests when scoring L7 (0=all)')
     ap.add_argument('--device', default='auto', choices=['auto', 'cpu', 'cuda'])
     ap.add_argument('--out', default=os.path.join(AI, 'ab_results'))
+    ap.add_argument('--save-fusion', metavar='FILE',
+                    help='pickle the fitted stacker + thresholds for live serving (live_detect_fused.py)')
     a = ap.parse_args()
     import torch
     dev = 'cuda' if a.device == 'cuda' or (a.device == 'auto' and torch.cuda.is_available()) else 'cpu'
@@ -171,9 +186,11 @@ def main():
     rows = []
     rows.append(('L3/4 only', single(testt, 'p_l34_max', 'alert_l34')))
     rows.append(('L7 only (CSIC, cross-domain)', single(testt, 'p_l7_max', 'alert_l7')))
-    fused, clf = fuse(valt, testt)
+    fused, clf, stack_thr = fuse(valt, testt)
     for rule in ('OR', 'mean', 'stack'):
         rows.append((f'fused: {rule}', fused[rule][0]))
+    if a.save_fusion:
+        save_fusion(a.save_fusion, clf, stack_thr, a.window, ck34, ck7, a.model_l34, a.model_l7)
 
     print('\n=== (client, %gs-window) bucket-level detection on the test session ===' % a.window)
     hdr = f'{"model":<30} {"F1":>7} {"prec":>7} {"recall":>7} {"FPR":>7} {"ROC-AUC":>8}'
