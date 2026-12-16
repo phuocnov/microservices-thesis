@@ -215,3 +215,9 @@ script warns about this.
 
 `netflows.csv` (the real L3/4 view from Argus) supersedes the derived `flows.csv`. The two
 views stay separate tables fused in-model via shared host/service nodes.
+
+## Fork: method B (UNSW-NB15, L3/4 only) and the A/B comparison
+
+This fork also trains an L3/4-only GAT on the public UNSW-NB15 dataset (`model_unsw.pt`) and compares it with
+the captured-data model above (`model.pt`). Both are scored on both test sets: `./07_unsw_train_and_ab.sh`.
+Details, outputs and caveats are in [`unsw/README.md`](unsw/README.md); the figures land in `ab_results/`.

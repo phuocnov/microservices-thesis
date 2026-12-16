@@ -65,7 +65,9 @@ is harmless, just redundant). `model.pt` is baked into the image (`Dockerfile.de
 
 **Demo:** with the detector up, launch a known attack (`./05_run_attacks.sh` or a single scan) from another
 terminal and watch it appear in the detector logs / `alerts.csv` within a window or two, while ambient
-loadgenerator traffic stays mostly unflagged.
+loadgenerator traffic stays mostly unflagged. For a full copy-paste walkthrough (baseline → attack → read
+alerts → clean up, with the expected output at each step) see the
+[**detector demo runbook**](./detector-demo.md).
 
 ## 5. Knobs (env in `detector-deployment.yaml`, or flags to `live_detect.py`)
 
