@@ -56,7 +56,7 @@ def main():
                         threshold=a.threshold)
     n = len(df)
     alerts = df[df['is_alert']]
-    print(f'\nscored {n:,} flows -> {len(alerts)          :,} alerts ({len(alerts) / max(n, 1):.1%}) at threshold {thr:.3f}')
+    print(f'\nscored {n:,} flows -> {len(alerts):,} alerts ({len(alerts) / max(n, 1):.1%}) at threshold {thr:.3f}')
 
     # top alerts by confidence
     if len(alerts):
@@ -80,16 +80,16 @@ def main():
             prec = tp / max(tp + fp, 1)
             f1 = 2 * prec * rec / max(prec + rec, 1e-12)
             print(f'\nground-truth check (file has labels):')
-            print(f'  recall {rec:.3f} | precision {prec:.3f} | F1 {
-                  f1:.3f} | false-positive rate {fpr:.3f}')
+            print(f'  recall {rec:.3f} | precision {prec:.3f} '
+                  f'| F1 {f1:.3f} | false-positive rate {fpr:.3f}')
             det = df.assign(alert=df['is_alert']).groupby('label')[
                 'alert'].mean().sort_values(ascending=False)
             print('  per-class detection (alert rate):')
             for l, v in det.items():
                 tag = 'false-alarm' if str(
                     l).lower() == 'normal' else 'detected'
-                print(f'    {l:<18} {v:.3f}  ({tag}, n={
-                      int((df["label"] == l).sum())})')
+                print(f'    {l:<18} {v:.3f}  '
+                      f'({tag}, n={int((df["label"] == l).sum())})')
 
     if a.out:
         rows = df if a.all else alerts
